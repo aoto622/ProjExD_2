@@ -191,8 +191,8 @@ def main() -> None:
             vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
             avx = vx * bb_accs[idx]
             avy = vy * bb_accs[idx]
-            bb_rct.width = bb_img.get_rect().width
-            bb_rct.height = bb_img.get_rect().height
+            bb_rct = bb_img.get_rect(center=bb_rct.center)
+            bomb[0] = bb_rct
 
             bb_rct.move_ip(avx, avy)
             yoko, tate = check_bound(bb_rct)
