@@ -1,6 +1,7 @@
 import os
 import random
 import sys
+import time
 import pygame as pg
 
 
@@ -15,17 +16,28 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
 def check_bound(obj_rct: pg.Rect) -> tuple[bool, bool]:
-    """
-    引数: こうかとんRectかばくだんRect
-    戻り値: タプル(横方向判定結果, 縦方向判定結果)
-    画面内ならTrue, 画面外ならFalse
-    """
     yoko, tate = True, True
     if obj_rct.left < 0 or WIDTH < obj_rct.right:
         yoko = False
     if obj_rct.top < 0 or HEIGHT < obj_rct.bottom:
         tate = False
     return yoko, tate
+
+
+def gameover(screen: pg.Surface) -> None:
+    bo_img = pg.Surface((WIDTH, HEIGHT))
+    pg.draw.rect(bo_img, (0, 0, 0), pg.Rect(0, 0, WIDTH, HEIGHT))
+    bo_img.set_alpha(200)
+    fonto = pg.font.Font(None, 80)
+    txt = fonto.render("Game Over", True, (255, 255, 255))
+    txt_rct = txt.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+    bo_img.blit(txt, txt_rct)
+    kk_cry_img = pg.image.load("fig/8.png")
+    bo_img.blit(kk_cry_img, [330, 290])
+    bo_img.blit(kk_cry_img, [730, 290])
+    screen.blit(bo_img, [0, 0])
+    pg.display.update()
+    time.sleep(5)
 
 
 def main():
@@ -50,6 +62,7 @@ def main():
             if event.type == pg.QUIT: 
                 return
         if kk_rct.colliderect(bb_rct):
+            gameover(screen)
             return
         screen.blit(bg_img, [0, 0]) 
 
