@@ -13,6 +13,7 @@ DELTA = {
     pg.K_LEFT: (-5, 0),
     pg.K_RIGHT: (+5, 0),
 }
+MAX_BOMBS = 64  # フリーズ防止用の最大爆弾数
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -105,6 +106,22 @@ def calc_orientation(
     return vx, vy
 
 
+def double_bombs(bombs: list[list], base_img: pg.Surface) -> None:
+    """
+    現在の爆弾リストの要素数を倍に増やす（上限MAX_BOMBSまで）
+    引数1 bombs: [爆弾Rect, vx, vy] を格納したリスト
+    引数2 base_img: Rect生成用の爆弾Surface
+    """
+    add_count = min(len(bombs), MAX_BOMBS - len(bombs))
+    for _ in range(add_count):
+        new_rct = base_img.get_rect()
+        new_rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
+        angle = random.uniform(0, 2 * math.pi)
+        new_vx = math.cos(angle) * math.sqrt(50)
+        new_vy = math.sin(angle) * math.sqrt(50)
+        bombs.append([new_rct, new_vx, new_vy])
+
+
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -115,9 +132,9 @@ def main():
     kk_rct.center = 300, 200
 
     bb_imgs, bb_accs = init_bb_imgs()
-    bb_rct = bb_imgs[0].get_rect()
-    bb_rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
-    vx, vy = +5, +5
+    first_rct = bb_imgs[0].get_rect()
+    first_rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
+    bombs = [[first_rct, +5.0, +5.0]]
 
     clock = pg.time.Clock()
     tmr = 0
@@ -125,9 +142,6 @@ def main():
         for event in pg.event.get():
             if event.type == pg.QUIT: 
                 return
-        if kk_rct.colliderect(bb_rct):
-            gameover(screen)
-            return
         screen.blit(bg_img, [0, 0]) 
 
         key_lst = pg.key.get_pressed()
@@ -142,21 +156,34 @@ def main():
         kk_img = kk_imgs[tuple(sum_mv)]
         screen.blit(kk_img, kk_rct)
 
-        vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
-        idx = min(tmr // 500, 9)
-        avx = vx * bb_accs[idx]
-        avy = vy * bb_accs[idx]
-        bb_img = bb_imgs[idx]
-        bb_rct.width = bb_img.get_rect().width
-        bb_rct.height = bb_img.get_rect().height
+        # 5秒（250フレーム）経過するごとに爆弾の数を倍にする
+        if tmr > 0 and tmr % 250 == 0:
+            double_bombs(bombs, bb_imgs[0])
 
-        bb_rct.move_ip(avx, avy)
-        yoko, tate = check_bound(bb_rct)
-        if not yoko:
-            vx *= -1
-        if not tate:
-            vy *= -1
-        screen.blit(bb_img, bb_rct)
+        idx = min(tmr // 500, 9)
+        bb_img = bb_imgs[idx]
+
+        for bomb in bombs:
+            bb_rct, vx, vy = bomb
+            if kk_rct.colliderect(bb_rct):
+                gameover(screen)
+                return
+
+            vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
+            avx = vx * bb_accs[idx]
+            avy = vy * bb_accs[idx]
+            bb_rct.width = bb_img.get_rect().width
+            bb_rct.height = bb_img.get_rect().height
+
+            bb_rct.move_ip(avx, avy)
+            yoko, tate = check_bound(bb_rct)
+            if not yoko:
+                vx *= -1
+            if not tate:
+                vy *= -1
+
+            bomb[1], bomb[2] = vx, vy
+            screen.blit(bb_img, bb_rct)
 
         pg.display.update()
         tmr += 1
